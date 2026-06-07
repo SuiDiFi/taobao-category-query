@@ -62,3 +62,15 @@ extract_category.py
 debug_*.html
 test_*.html
 
+# Database files
+*.db
+
+# Log files
+logs/
+*.log
+
+# Deployment
+.DS_Store
+.vscode/
+.idea/
+
