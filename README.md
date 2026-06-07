@@ -1,155 +1,158 @@
+# 淘宝/天猫商品类目查询工具
 
-# 淘宝类目查询工具
+基于 Flask + Playwright + DeepSeek AI 的淘宝/天猫商品类目智能查询工具。通过 Cookie 登录后爬取商品页面，AI 自动分析并推荐最合适的商品类目。
 
-一个简单易用的淘宝/天猫商品类目查询工具，通过商品链接或ID查询商品类目信息。
+## 功能特性
 
-## ✨ 功能特点
+- 🔍 支持淘宝/天猫商品链接查询
+- 🤖 AI 智能分析商品类目
+- 🔐 管理后台 - 安全的配置管理
+- 🎨 科技感 Web 界面
+- 🚀 支持 Docker/宝塔/一键部署
 
-- 🔍 支持多种输入方式：商品链接、商品ID、商品名称
-- 🎯 多种查询方式：免费爬取 + 付费API双路并行
-- 📱 美观的响应式界面，支持PC和移动端
-- ⚡ 闪电般的查询速度
-- 🌟 炫酷的动态粒子效果
+## 在线演示
 
-## 🚀 快速开始
+访问 http://你的服务器IP:5000
 
-### 前置要求
+## 快速开始
+
+### 环境要求
 
 - Python 3.8+
-- pip
+- Linux 服务器（Ubuntu/CentOS）
+- 淘宝账号 Cookie
+- 阿里云百炼 API Key
 
-### 安装步骤
-
-#### 1. 克隆项目
-
-```bash
-git clone &lt;你的GitHub仓库地址&gt;
-cd 淘宝目录查询
-```
-
-#### 2. 安装Python依赖
+### 安装依赖
 
 ```bash
 pip install -r requirements.txt
-```
-
-#### 3. 安装Playwright浏览器
-
-```bash
 python -m playwright install chromium
 ```
 
-#### 4. 配置API（可选）
+### 配置
 
-如果你想使用万邦API获取更完整的商品信息：
-
+1. 复制配置文件：
 ```bash
-# 复制配置文件
-copy config.example.py config.py
+cp config.example.py config.py
 ```
 
-然后编辑 `config.py`，填入你的：
-- `ONEBOUND_KEY`
-- `ONEBOUND_SECRET`
+2. 编辑 `config.py`：
+```python
+ADMIN_PASSWORD = "你的管理密码"
+TAOBAO_COOKIE = "你的淘宝Cookie"
+QWEN_API_KEY = "你的阿里云百炼API Key"
+```
 
-注：如果没有万邦API，也可以直接使用免费爬取功能。
-
-#### 5. 运行项目
-
+3. 启动服务：
 ```bash
 python app.py
 ```
 
-访问 http://localhost:5000 即可使用！
+## 使用方法
 
-## 📁 项目结构
+### 1. 访问首页
+浏览器打开 http://localhost:5000
+
+### 2. 配置凭证
+- 点击右上角「⚙️ 管理页面」
+- 登录后配置淘宝 Cookie 和阿里云 API Key
+
+### 3. 查询商品类目
+- 输入淘宝/天猫商品链接
+- 或直接输入商品 ID
+- 点击查询获取 AI 分析结果
+
+## 部署方式
+
+### 方式一：宝塔面板（推荐）
+
+详细教程请查看 [部署指南.md](部署指南.md)
+
+1. 安装 Python 项目管理器
+2. 上传项目文件
+3. 配置反向代理
+4. 访问域名
+
+### 方式二：一键部署脚本
+
+```bash
+chmod +x deploy.sh
+sudo ./deploy.sh
+```
+
+### 方式三：Docker 部署
+
+```bash
+# 构建镜像
+docker build -t taobao-crawler .
+
+# 运行容器
+docker run -d -p 5000:5000 \
+  -v $(pwd)/config.py:/app/config.py \
+  taobao-crawler
+```
+
+## 获取凭证
+
+### 淘宝 Cookie
+
+1. 登录淘宝网页版
+2. 按 F12 打开开发者工具
+3. 切换到 Network 标签
+4. 刷新页面，点击任意请求
+5. 在 Headers 中找到 Cookie 字段
+6. 复制完整的 Cookie 值
+
+### 阿里云百炼 API Key
+
+1. 访问 https://dashscope.console.aliyun.com/
+2. 创建 API Key
+3. 复制 Key 到管理页面
+
+## 项目结构
 
 ```
-淘宝目录查询/
-├── taobao_api.py          # 淘宝API封装类（支持多种查询方式）
-├── app.py                 # Flask Web应用
-├── config.example.py      # 配置示例文件
-├── requirements.txt       # Python依赖
-├── README.md             # 项目说明文档
+taobao-crawler/
+├── app.py                    # Flask 主程序
+├── taobao_api_extension.py   # Cookie爬虫 + AI分析
+├── config.example.py         # 配置模板
+├── requirements.txt          # Python依赖
+├── deploy.sh                 # 一键部署脚本
+├── 部署指南.md                # 详细部署教程
 └── templates/
-    └── index.html        # 美观的查询前端页面
+    ├── index.html            # 查询页面
+    └── admin.html            # 管理页面
 ```
 
-## 💡 使用说明
+## 技术栈
 
-### 查询方式
+- **后端**: Flask, Playwright, Requests
+- **前端**: HTML5, CSS3, JavaScript
+- **AI**: DeepSeek (阿里云百炼)
 
-1. **商品链接**：直接粘贴淘宝/天猫商品链接
-   - 例如：`https://item.taobao.com/item.htm?id=123456789012`
-   
-2. **商品ID**：输入商品ID
-   - 例如：`123456789012`
-   
-3. **商品名称**：输入商品名称（调用万邦API搜索）
+## 安全建议
 
-### 查询结果
+1. 修改默认管理密码
+2. 配置 HTTPS 访问
+3. 定期更新 Cookie
+4. 使用环境变量存储敏感信息
 
-查询后会显示：
-- 📦 商品标题
-- 🏷️ 商品图片
-- 🏪 卖家昵称
-- 📂 类目ID
-- 📋 类目名称（如果获取到）
+## 常见问题
 
-### 查询流程
+### Q: Cookie 多久过期？
+通常几天到几周不等。当查询失败时，请重新导出 Cookie。
 
-系统会按以下优先级尝试获取数据：
+### Q: 查询速度慢？
+Playwright 需要启动浏览器，首次约 15-20 秒，后续约 8-12 秒。
 
-1. **Playwright免费爬取**（首选，完全免费）
-2. **万邦API**（备用，需要配置API Key）
-3. **旧版爬取**（兜底方案）
+### Q: 支持哪些商品？
+支持淘宝/天猫大部分商品，虚拟商品、成人用品等特殊类目除外。
 
-## 🔧 技术栈
-
-- **后端**：Flask (Python)
-- **前端**：HTML5 + CSS3 + JavaScript
-- **爬取**：Playwright + Requests
-- **API**：万邦API（可选）
-
-## ⚠️ 注意事项
-
-1. **Playwright免费爬取**：
-   - 可能因为淘宝页面结构变化而失效
-   - 类目数据可能需要手动去淘宝搜索
-   
-2. **万邦API**：
-   - 最稳定可靠的方案
-   - 需要付费使用
-
-3. **类目名称**：
-   - 如果只获取到类目ID，可以去淘宝卖家中心输入ID搜索类目
-   - 系统内置了常用类目映射表
-
-## 📝 开发相关
-
-### 本地调试
-
-```bash
-# 调试模式运行
-python app.py
-# 访问 http://localhost:5000
-```
-
-### 测试Playwright功能
-
-```bash
-python test_playwright.py
-```
-
-## 🤝 贡献
-
-欢迎提交 Issue 和 Pull Request！
-
-## 📄 许可证
+## License
 
 MIT License
 
----
+## 免责声明
 
-**注意**：本工具仅供学习和个人使用。请遵守淘宝的服务条款，合理使用！
-
+本工具仅供学习研究使用，请勿用于商业违规用途。

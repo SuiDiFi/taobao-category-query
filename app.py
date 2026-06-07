@@ -1,13 +1,32 @@
 from flask import Flask, render_template, request, jsonify
-from taobao_api import TaobaoAPI
+from taobao_api_extension import crawl_product_with_cookie, analyze_category_with_deepseek, BrowserPool
+import os
+import importlib
+import sys
 
 app = Flask(__name__)
 
-try:
-    from config import ONEBOUND_KEY, ONEBOUND_SECRET, ONEBOUND_API_URL
-    taobao = TaobaoAPI(ONEBOUND_KEY, ONEBOUND_SECRET, ONEBOUND_API_URL)
-except ImportError:
-    taobao = None
+# 当前配置
+current_taobao_cookie = ""
+current_qwen_api_key = ""
+current_admin_password = ""
+
+def load_config():
+    """动态加载配置"""
+    global current_taobao_cookie, current_qwen_api_key, current_admin_password
+    if 'config' in sys.modules:
+        importlib.reload(sys.modules['config'])
+    else:
+        import config
+    from config import TAOBAO_COOKIE, QWEN_API_KEY, ADMIN_PASSWORD
+    current_taobao_cookie = TAOBAO_COOKIE
+    current_qwen_api_key = QWEN_API_KEY
+    current_admin_password = ADMIN_PASSWORD
+    print(f"[配置] TAOBAO_COOKIE长度: {len(current_taobao_cookie) if current_taobao_cookie else 0}", flush=True)
+    print(f"[配置] QWEN_API_KEY: {'已设置' if current_qwen_api_key else '未设置'}", flush=True)
+    print(f"[配置] ADMIN_PASSWORD: {'已设置' if current_admin_password else '未设置'}", flush=True)
+
+load_config()
 
 
 def detect_input_type(query):
@@ -58,6 +77,12 @@ def query():
     if not query_text:
         return jsonify({'success': False, 'error': '请输入商品链接或商品ID'})
     
+    if not current_taobao_cookie:
+        return jsonify({'success': False, 'error': '请先在管理页面配置淘宝Cookie'})
+    
+    if not current_qwen_api_key:
+        return jsonify({'success': False, 'error': '请先在管理页面配置QWEN_API_KEY'})
+    
     # 智能识别输入类型
     detected_type = detect_input_type(query_text)
     item_id = None
@@ -69,28 +94,131 @@ def query():
     elif detected_type == 'item_id':
         item_id = query_text
     else:
-        # 商品名称 - 提示用户
         return jsonify({
             'success': False,
             'error': '暂不支持通过商品名称直接查询，请输入淘宝/天猫商品链接或商品ID'
         })
     
-    if not taobao:
-        return jsonify({'success': False, 'error': '请先配置 config.py 文件'})
-    
     try:
-        data = taobao.get_item_info(item_id)
-        if data and data.get('title'):
-            return jsonify({
-                'success': True,
-                'data': data,
-                'detected_type': detected_type
-            })
+        print(f"[查询] 使用Cookie+DeepSeek方案...", flush=True)
+        print(f"[调试] 原始输入: {query_text}, 识别类型: {detected_type}, 商品ID: {item_id}", flush=True)
+
+        # 构建URL
+        if 'taobao.com' in query_text or 'tmall.com' in query_text:
+            url = query_text if query_text.startswith('http') else f"https://{query_text}"
         else:
-            return jsonify({'success': False, 'error': '未找到商品信息'})
+            url = f"https://item.taobao.com/item.htm?id={item_id}"
+
+        print(f"[调试] 构建的URL: {url}", flush=True)
+
+        # 1. 使用Cookie爬取商品信息
+        product_info = crawl_product_with_cookie(url, current_taobao_cookie)
+        print(f"[调试] 爬取结果: {product_info}", flush=True)
+
+        if not product_info:
+            return jsonify({
+                'success': False,
+                'error': 'Cookie已过期或无法访问商品页面，请重新导出Cookie'
+            })
+
+        # 2. 使用DeepSeek分析商品类目
+        ai_analysis = analyze_category_with_deepseek(product_info, current_qwen_api_key)
+
+        # 3. 返回结果
+        result = {
+            'num_iid': item_id,
+            'title': product_info['title'],
+            'description': product_info.get('description', ''),
+            'category_analysis': ai_analysis
+        }
+
+        return jsonify({
+            'success': True,
+            'data': result,
+            'detected_type': detected_type
+        })
+
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+
+# 管理页面
+@app.route('/admin')
+def admin_page():
+    return render_template('admin.html')
+
+
+# 验证密码
+@app.route('/admin/verify', methods=['POST'])
+def verify_password():
+    data = request.get_json()
+    password = data.get('password', '')
+    
+    if password == current_admin_password:
+        return jsonify({'success': True})
+    else:
+        return jsonify({'success': False, 'error': '密码错误'})
+
+
+# 获取当前配置（安全版本 - 不返回完整敏感数据）
+@app.route('/admin/config', methods=['GET'])
+def get_config():
+    return jsonify({
+        'success': True,
+        'data': {
+            'taobao_cookie': current_taobao_cookie,
+            'qwen_api_key': current_qwen_api_key
+        }
+    })
+
+
+# 保存配置
+@app.route('/admin/save', methods=['POST'])
+def save_config():
+    global current_taobao_cookie, current_qwen_api_key
+    try:
+        data = request.get_json()
+        
+        new_cookie = data.get('taobao_cookie', '').strip()
+        new_api_key = data.get('qwen_api_key', '').strip()
+        
+        # 读取当前 config.py
+        config_path = os.path.join(os.path.dirname(__file__), 'config.py')
+        
+        with open(config_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+        
+        # 更新 Cookie
+        if new_cookie:
+            if 'TAOBAO_COOKIE = ' in content:
+                import re
+                content = re.sub(r'TAOBAO_COOKIE\s*=\s*["\'].*?["\']', f'TAOBAO_COOKIE = {repr(new_cookie)}', content, flags=re.DOTALL)
+            else:
+                content += f'\nTAOBAO_COOKIE = {repr(new_cookie)}\n'
+            current_taobao_cookie = new_cookie
+        
+        # 更新 API Key
+        if new_api_key:
+            if 'QWEN_API_KEY = ' in content:
+                import re
+                content = re.sub(r'QWEN_API_KEY\s*=\s*["\'].*?["\']', f'QWEN_API_KEY = {repr(new_api_key)}', content, flags=re.DOTALL)
+            else:
+                content += f'\nQWEN_API_KEY = {repr(new_api_key)}\n'
+            current_qwen_api_key = new_api_key
+        
+        # 保存文件
+        with open(config_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+        
+        print(f"[配置] 已更新配置", flush=True)
+        
+        return jsonify({'success': True})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)})
 
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    try:
+        app.run(debug=False, host='0.0.0.0', port=5000)
+    finally:
+        BrowserPool.close()

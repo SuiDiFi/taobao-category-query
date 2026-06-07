@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>淘宝类目查询 - Cookie管理</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #0a0a0f;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px 20px;
+        }
+        .container-wrapper {
+            position: relative;
+            max-width: 700px;
+            width: 100%;
+        }
+        .container {
+            background: rgba(15, 15, 25);
+            border-radius: 16px;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.15),
+                        0 0 80px rgba(102, 126, 234, 0.1),
+                        inset 0 0 60px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            padding: 40px;
+            border: 1px solid rgba(0, 255, 255, 0.2);
+        }
+        h1 {
+            text-align: center;
+            color: #00ffff;
+            margin-bottom: 30px;
+            font-size: 28px;
+            text-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+        }
+        .back-link {
+            display: inline-block;
+            margin-bottom: 20px;
+            color: #66fcf1;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .back-link:hover { text-decoration: underline; }
+        
+        /* 登录框 */
+        .login-box {
+            max-width: 400px;
+            margin: 0 auto;
+            text-align: center;
+        }
+        .login-box h2 {
+            color: #66fcf1;
+            margin-bottom: 30px;
+            font-size: 20px;
+        }
+        .login-box input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid rgba(0, 255, 255, 0.3);
+            border-radius: 8px;
+            font-size: 16px;
+            background: rgba(10, 10, 20);
+            color: #e0e0e0;
+            outline: none;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .login-box input:focus {
+            border-color: #00ffff;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.4);
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #0a1648 0%, #1f2833 50%, #45a29e 100%);
+            color: #00ffff;
+            border: 2px solid #00ffff;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+        }
+        .btn:disabled {
+            background: rgba(50, 50, 60);
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .btn-small {
+            width: auto;
+            padding: 8px 16px;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        
+        .message {
+            margin-top: 20px;
+            padding: 14px;
+            border-radius: 8px;
+            text-align: center;
+            display: none;
+        }
+        .message.success {
+            background: rgba(0, 255, 0, 0.1);
+            border: 1px solid rgba(0, 255, 0, 0.3);
+            color: #00ff00;
+        }
+        .message.error {
+            background: rgba(255, 0, 0, 0.1);
+            border: 1px solid rgba(255, 100, 100, 0.3);
+            color: #ff6b6b;
+        }
+        .message.show { display: block; }
+        
+        .form-group {
+            margin-bottom: 25px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #66fcf1;
+            font-weight: 500;
+            text-shadow: 0 0 10px rgba(102, 252, 241, 0.3);
+        }
+        textarea, input[type="text"], input[type="password"] {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid rgba(0, 255, 255, 0.3);
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+            background: rgba(10, 10, 20);
+            color: #e0e0e0;
+            outline: none;
+            font-family: inherit;
+            resize: vertical;
+        }
+        textarea { min-height: 150px; line-height: 1.6; }
+        textarea:focus, input[type="text"]:focus, input[type="password"]:focus {
+            border-color: #00ffff;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.4);
+        }
+        
+        /* Key显示/隐藏 */
+        .key-input-wrapper {
+            position: relative;
+        }
+        .key-toggle {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #66fcf1;
+            cursor: pointer;
+            font-size: 18px;
+            padding: 5px;
+        }
+        .key-toggle:hover { color: #00ffff; }
+        
+        .hint {
+            font-size: 12px;
+            color: #888;
+            margin-top: 8px;
+            line-height: 1.6;
+        }
+        .current-value {
+            font-size: 12px;
+            color: #aaa;
+            margin-top: 8px;
+            padding: 10px;
+            background: rgba(10, 10, 20);
+            border-radius: 6px;
+            border: 1px solid rgba(0, 255, 255, 0.15);
+            word-break: break-all;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .current-value .masked {
+            font-family: monospace;
+            letter-spacing: 2px;
+        }
+        .current-value .btn-toggle {
+            background: rgba(0, 255, 255, 0.1);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            color: #66fcf1;
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 10px;
+            white-space: nowrap;
+        }
+        .current-value .btn-toggle:hover {
+            background: rgba(0, 255, 255, 0.2);
+        }
+        
+        .hidden-content { display: none; }
+        
+        @media (max-width: 768px) {
+            .container { padding: 30px 20px; }
+            h1 { font-size: 24px; margin-bottom: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-wrapper">
+        <div class="container">
+            <a href="/" class="back-link">← 返回查询页面</a>
+            <h1>⚙️ Cookie 管理</h1>
+            
+            <!-- 登录框 -->
+            <div class="login-box" id="loginBox">
+                <h2>🔐 请输入管理密码</h2>
+                <input type="password" id="passwordInput" placeholder="输入管理密码" onkeypress="handleLoginKey(event)">
+                <button class="btn" onclick="doLogin()">登录</button>
+                <div class="message" id="loginMessage"></div>
+            </div>
+            
+            <!-- 管理内容（登录后显示） -->
+            <div class="hidden-content" id="adminContent">
+                <form id="adminForm">
+                    <div class="form-group">
+                        <label for="taobaoCookie">淘宝 Cookie</label>
+                        <textarea id="taobaoCookie" placeholder="粘贴新的淘宝 Cookie..."></textarea>
+                        <div class="hint">
+                            导出方法：登录淘宝后，在浏览器开发者工具(F12) → Network 标签中找到任意请求 → Headers → Cookie，复制完整的 Cookie 值
+                        </div>
+                        <div class="current-value" id="currentCookie">
+                            <span class="masked">Cookie 长度: 0</span>
+                            <button type="button" class="btn-toggle" onclick="toggleCookiePreview(this)">显示</button>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="qwenApiKey">阿里云百炼 API Key</label>
+                        <div class="key-input-wrapper">
+                            <input type="password" id="qwenApiKey" placeholder="粘贴新的 API Key..." style="padding-right: 50px;">
+                            <button type="button" class="key-toggle" onclick="toggleKeyVisibility()">👁</button>
+                        </div>
+                        <div class="hint">
+                            获取地址：<a href="https://dashscope.console.aliyun.com/" target="_blank" style="color: #66fcf1;">https://dashscope.console.aliyun.com/</a>
+                        </div>
+                        <div class="current-value" id="currentApiKey">
+                            <span class="masked">API Key 长度: 0</span>
+                            <button type="button" class="btn-toggle" onclick="toggleKeyPreview(this)">显示</button>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn">保存配置</button>
+                </form>
+                
+                <div style="margin-top: 20px; text-align: center;">
+                    <button class="btn btn-small" onclick="logout()">退出登录</button>
+                </div>
+                
+                <div class="message" id="message"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 状态管理
+        let isLoggedIn = false;
+        let configData = { taobao_cookie: '', qwen_api_key: '' };
+        
+        // 登录
+        function handleLoginKey(e) {
+            if (e.key === 'Enter') doLogin();
+        }
+        
+        function doLogin() {
+            const password = document.getElementById('passwordInput').value;
+            const message = document.getElementById('loginMessage');
+            
+            if (!password) {
+                message.textContent = '请输入密码';
+                message.className = 'message error show';
+                return;
+            }
+            
+            fetch('/admin/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: password })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    isLoggedIn = true;
+                    document.getElementById('loginBox').style.display = 'none';
+                    document.getElementById('adminContent').classList.remove('hidden-content');
+                    loadCurrentConfig();
+                } else {
+                    message.textContent = '密码错误';
+                    message.className = 'message error show';
+                }
+            })
+            .catch(() => {
+                message.textContent = '验证失败，请重试';
+                message.className = 'message error show';
+            });
+        }
+        
+        // 登出
+        function logout() {
+            isLoggedIn = false;
+            document.getElementById('loginBox').style.display = 'block';
+            document.getElementById('adminContent').classList.add('hidden-content');
+            document.getElementById('passwordInput').value = '';
+            document.getElementById('taobaoCookie').value = '';
+            document.getElementById('qwenApiKey').value = '';
+        }
+        
+        // 加载配置
+        function loadCurrentConfig() {
+            fetch('/admin/config')
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    configData = data.data;
+                    
+                    // Cookie显示
+                    const cookieEl = document.getElementById('currentCookie');
+                    if (configData.taobao_cookie) {
+                        cookieEl.innerHTML = `<span class="masked">Cookie 长度: ${configData.taobao_cookie.length} 字符</span>
+                            <button type="button" class="btn-toggle" onclick="toggleCookiePreview(this)">显示</button>`;
+                        document.getElementById('taobaoCookie').placeholder = `当前 Cookie 长度: ${configData.taobao_cookie.length} 字符`;
+                    } else {
+                        cookieEl.innerHTML = '<span class="masked">未设置 Cookie</span>';
+                    }
+                    
+                    // API Key显示（隐藏）
+                    const apiKeyEl = document.getElementById('currentApiKey');
+                    if (configData.qwen_api_key) {
+                        const masked = configData.qwen_api_key.substring(0, 4) + '****' + configData.qwen_api_key.substring(configData.qwen_api_key.length - 4);
+                        apiKeyEl.innerHTML = `<span class="masked">${masked}</span>
+                            <button type="button" class="btn-toggle" onclick="toggleKeyPreview(this)">显示</button>`;
+                        document.getElementById('qwenApiKey').placeholder = `当前 Key: ${masked}`;
+                    } else {
+                        apiKeyEl.innerHTML = '<span class="masked">未设置 API Key</span>';
+                    }
+                }
+            });
+        }
+        
+        // 显示/隐藏 Cookie 预览
+        function toggleCookiePreview(btn) {
+            if (btn.textContent === '显示') {
+                btn.textContent = '隐藏';
+                btn.parentElement.querySelector('.masked').textContent = 'Cookie 长度: ' + configData.taobao_cookie.length + ' 字符（' + configData.taobao_cookie.substring(0, 50) + '...）';
+            } else {
+                btn.textContent = '显示';
+                btn.parentElement.querySelector('.masked').textContent = 'Cookie 长度: ' + configData.taobao_cookie.length + ' 字符';
+            }
+        }
+        
+        // 显示/隐藏 API Key 预览
+        function toggleKeyPreview(btn) {
+            if (btn.textContent === '显示') {
+                btn.textContent = '隐藏';
+                btn.parentElement.querySelector('.masked').textContent = configData.qwen_api_key;
+            } else {
+                const masked = configData.qwen_api_key.substring(0, 4) + '****' + configData.qwen_api_key.substring(configData.qwen_api_key.length - 4);
+                btn.parentElement.querySelector('.masked').textContent = masked;
+            }
+        }
+        
+        // 切换 Key 输入框可见性
+        function toggleKeyVisibility() {
+            const input = document.getElementById('qwenApiKey');
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+        
+        // 保存配置
+        document.getElementById('adminForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const btn = e.target.querySelector('.btn');
+            const message = document.getElementById('message');
+            
+            const taobaoCookie = document.getElementById('taobaoCookie').value;
+            const qwenApiKey = document.getElementById('qwenApiKey').value;
+            
+            btn.disabled = true;
+            btn.textContent = '保存中...';
+            message.className = 'message';
+            
+            fetch('/admin/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    taobao_cookie: taobaoCookie,
+                    qwen_api_key: qwenApiKey
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    message.textContent = '✓ 配置保存成功！';
+                    message.className = 'message success show';
+                    loadCurrentConfig();
+                    document.getElementById('taobaoCookie').value = '';
+                    document.getElementById('qwenApiKey').value = '';
+                } else {
+                    message.textContent = '✗ 保存失败: ' + data.error;
+                    message.className = 'message error show';
+                }
+            })
+            .catch(err => {
+                message.textContent = '✗ 请求失败: ' + err.message;
+                message.className = 'message error show';
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.textContent = '保存配置';
+            });
+        });
+    </script>
+</body>
+</html>
